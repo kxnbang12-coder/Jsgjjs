@@ -1,0 +1,119 @@
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local localPlayer = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+local isEnabled = false
+local currentTarget = nil
+local heightOffset = 0
+local maxDistance = 200
+
+local function applyESP(targetPlayer)
+	if targetPlayer == localPlayer then return end
+	
+	local character = targetPlayer.Character
+	if not character then return end
+	
+	if not character:FindFirstChild("ESP_Highlight") then
+		local highlight = Instance.new("Highlight")
+		highlight.Name = "ESP_Highlight"
+		highlight.FillColor = Color3.fromRGB(0, 255, 0)
+		highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+		highlight.FillTransparency = 0.5
+		highlight.OutlineTransparency = 0
+		highlight.Parent = character
+	end
+
+	local head = character:FindFirstChild("Head")
+	if head and not head:FindFirstChild("ESP_NameTag") then
+		local billboard = Instance.new("BillboardGui")
+		billboard.Name = "ESP_NameTag"
+		billboard.Adornee = head
+		billboard.Size = UDim2.new(0, 100, 0, 30)
+		billboard.StudsOffset = Vector3.new(0, 2, 0)
+		billboard.AlwaysOnTop = true
+
+		local textLabel = Instance.new("TextLabel")
+		textLabel.Size = UDim2.new(1, 0, 1, 0)
+		textLabel.BackgroundTransparency = 1
+		textLabel.Text = targetPlayer.Name
+		textLabel.TextColor3 = Color3.fromRGB(0, 255, 0)
+		textLabel.TextScaled = true
+		textLabel.Font = Enum.Font.SourceSansBold
+		textLabel.Parent = billboard
+
+		billboard.Parent = head
+	end
+end
+
+local function removeESP(targetPlayer)
+	if targetPlayer.Character then
+		local character = targetPlayer.Character
+		local highlight = character:FindFirstChild("ESP_Highlight")
+		if highlight then highlight:Destroy() end
+
+		local head = character:FindFirstChild("Head")
+		if head then
+			local nameTag = head:FindFirstChild("ESP_NameTag")
+			if nameTag then nameTag:Destroy() end
+		end
+	end
+end
+
+local function getClosestPlayer()
+	local char = localPlayer.Character
+	if not char or not char:FindFirstChild("HumanoidRootPart") then return nil end
+
+	local myPos = char.HumanoidRootPart.Position
+	local closest = nil
+	local shortestDist = maxDistance
+
+	for _, p in pairs(Players:GetPlayers()) do
+		if p ~= localPlayer and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+			local dist = (myPos - p.Character.HumanoidRootPart.Position).Magnitude
+			if dist < shortestDist then
+				closest = p
+				shortestDist = dist
+			end
+		end
+	end
+	return closest
+end
+
+RunService.RenderStepped:Connect(function()
+	if isEnabled then
+		for _, p in pairs(Players:GetPlayers()) do
+			if p ~= localPlayer and p.Character then
+				applyESP(p)
+			end
+		end
+
+		if currentTarget and currentTarget.Character and currentTarget.Character:FindFirstChild("HumanoidRootPart") then
+			local root = currentTarget.Character.HumanoidRootPart
+			local targetPos = root.Position + Vector3.new(0, heightOffset, 0)
+			camera.CFrame = CFrame.new(camera.CFrame.Position, targetPos)
+		end
+	end
+end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+
+	if input.KeyCode == Enum.KeyCode.E then
+		isEnabled = not isEnabled
+		if isEnabled then
+			currentTarget = getClosestPlayer()
+		else
+			currentTarget = nil
+			for _, p in pairs(Players:GetPlayers()) do
+				removeESP(p)
+			end
+		end
+	elseif input.KeyCode == Enum.KeyCode.Up then
+		heightOffset = heightOffset + 0.5
+	elseif input.KeyCode == Enum.KeyCode.Down then
+		heightOffset = heightOffset - 0.5
+	end
+end)
